@@ -31,7 +31,7 @@
                anteriores es blanco hardcodeado y no hay forma de taparlo.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-const { app, BrowserWindow, ipcMain, screen, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, screen, shell } = require('electron');
 const path = require('path');
 
 /* Praxio se llamó Rx hasta la 0.1.12, Quirotech de la 0.2.0 a la 0.2.6 y Praxio
@@ -238,7 +238,24 @@ ipcMain.on('win:set-bg', (_e, hex) => {
   }
 });
 
+/* ── Una sola ventana ────────────────────────────────────────────────────────
+   Dos copias de la app sobre los mismos datos se pisan los guardados, cada una
+   con su foto. La segunda trae a la primera adelante y se va. Solo instalada:
+   en dev, el candado es el mismo que el de la instalada y no dejaría abrir. */
+const unica = !app.isPackaged || app.requestSingleInstanceLock();
+if (!unica) app.quit();
+app.on('second-instance', () => {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+});
+
 app.whenReady().then(async () => {
+  if (!unica) return;
+  // Sin el menú de fábrica: aunque no se ve, su Ctrl+R recarga la ventana y se
+  // lleva lo que esté a medio escribir. En dev queda, con las devtools.
+  if (app.isPackaged) Menu.setApplicationMenu(null);
   ipc.register();
   createWindow(await loadWindowState());
   /* En desarrollo deja el estado en inactivo; empaquetada consulta GitHub
